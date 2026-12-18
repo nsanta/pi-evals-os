@@ -24,6 +24,7 @@ import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { readConfig, findProjectRoot } from "../templates/evals/lib/config.ts";
 import { commandModelExecutor } from "../templates/evals/lib/executor.ts";
+import { expContractFor } from "../templates/evals/lib/exp.ts";
 import { parsePiEntries } from "../templates/evals/lib/importers.ts";
 import { writeReport } from "../templates/evals/lib/report.ts";
 import { latestRun, runSuite } from "../templates/evals/lib/runner.ts";
@@ -254,7 +255,8 @@ export default function evalsExtension(pi: ExtensionAPI) {
           throw new Refused("trials must be a positive integer");
         }
         const complete = commandModelExecutor();
-        const output = await runSuite({ root, config, suiteName, trials: params.trials, complete });
+        const expVersion = expContractFor(root)?.version ?? null;
+        const output = await runSuite({ root, config, suiteName, trials: params.trials, complete, expVersion });
         return toolText(`${summaryLine(output.summary)}\nrun: ${output.runDir}`, { summary: output.summary, runDir: output.runDir });
       } catch (e) {
         return toolError(e);
@@ -357,7 +359,8 @@ export default function evalsExtension(pi: ExtensionAPI) {
           const trialsRaw = flagValue(flags, "trials");
           const trials = trialsRaw === undefined ? undefined : Number(trialsRaw);
           if (trials !== undefined && (!Number.isInteger(trials) || trials < 1)) throw new Refused("--trials must be a positive integer");
-          const output = await runSuite({ root, config, suiteName, trials, complete: commandModelExecutor() });
+          const expVersion = expContractFor(root)?.version ?? null;
+          const output = await runSuite({ root, config, suiteName, trials, complete: commandModelExecutor(), expVersion });
           note(ctx, `${summaryLine(output.summary)}\nrun: ${output.runDir}`);
           return;
         }

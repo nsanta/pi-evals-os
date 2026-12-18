@@ -33,6 +33,7 @@ export interface RunOptions {
   trials?: number;
   complete?: (req: { model: string; prompt: string; input: string }) => Promise<{ text: string; cost_usd?: number; tokens?: number }>;
   predictions?: Record<string, "pass" | "fail">;
+  expVersion?: string | null;
   now?: Date;
   write?: boolean;
 }
@@ -362,6 +363,7 @@ export async function runSuite(opts: RunOptions): Promise<RunOutput> {
     config,
     model_routing: modelRouting,
     judge_versions: judgeVersions,
+    exp_version: opts.expVersion ?? null,
     budget: {
       max_usd: budget?.maxUsd ?? null,
       max_tokens: budget?.maxTokens ?? null,

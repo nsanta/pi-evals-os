@@ -87,14 +87,15 @@ test("report is off with a warning without pi-artifact-forger; renders and valid
   };
   const rows = [{ example_id: "ex-1", check: "check-a", trial: 1, verdict: "fail", evidence: "<script>alert(1)</script>", ms: 1 }];
   const previous = process.env.PI_EVALS_FORGER_CONTRACT;
-  delete process.env.PI_EVALS_FORGER_CONTRACT;
+  process.env.PI_EVALS_FORGER_CONTRACT = "";
   try {
     assert.equal(findForgerContract(root), null);
     const off = writeReport(root, summary, rows, {});
     assert.equal(off.written, false);
     assert.match(off.warning, /pi-artifact-forger/);
   } finally {
-    if (previous !== undefined) process.env.PI_EVALS_FORGER_CONTRACT = previous;
+    if (previous === undefined) delete process.env.PI_EVALS_FORGER_CONTRACT;
+    else process.env.PI_EVALS_FORGER_CONTRACT = previous;
   }
 
   const contract = join(tempDir(), "contract.html");
@@ -115,8 +116,8 @@ test("report is off with a warning without pi-artifact-forger; renders and valid
     assert.equal(result.written, true);
     assert.ok(existsSync(join(root, "evals", "report.html")));
   } finally {
-    delete process.env.PI_EVALS_FORGER_CONTRACT;
-    if (previous !== undefined) process.env.PI_EVALS_FORGER_CONTRACT = previous;
+    if (previous === undefined) delete process.env.PI_EVALS_FORGER_CONTRACT;
+    else process.env.PI_EVALS_FORGER_CONTRACT = previous;
   }
 });
 

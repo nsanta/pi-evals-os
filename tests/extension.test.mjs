@@ -179,6 +179,8 @@ test("/evals run, report and tools run suites and render facts", async () => {
   });
   saveTrace(root, sampleTrace("t1"));
   const { ctx, notes } = fakeCtx(root);
+  const previousForger = process.env.PI_EVALS_FORGER_CONTRACT;
+  process.env.PI_EVALS_FORGER_CONTRACT = "";
 
   await state.commands.evals.handler("run --suite smoke --trials 2", ctx);
   assert.match(notes.at(-1).message, /smoke: pass-all 2\/2 \(100\.0%\)/);
@@ -200,6 +202,8 @@ test("/evals run, report and tools run suites and render facts", async () => {
   const missing = await runTool(state.tools.evals_run, { suite: "judged" }, ctx);
   assert.equal(missing.isError, true);
   assert.match(missing.content[0].text, /no budget cap/);
+  if (previousForger === undefined) delete process.env.PI_EVALS_FORGER_CONTRACT;
+  else process.env.PI_EVALS_FORGER_CONTRACT = previousForger;
 });
 
 test("/evals annotate starts a local server, /evals stop closes it, and shutdown closes leftovers", async () => {

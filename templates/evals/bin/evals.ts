@@ -29,6 +29,7 @@ import { addOpenNote, readLabels, readManifest } from "../lib/annotations.ts";
 import { writeCheck, listCheckNames } from "../lib/checks.ts";
 import { findProjectRoot, judgeModel, readConfig } from "../lib/config.ts";
 import { commandModelExecutor } from "../lib/executor.ts";
+import { expContractFor } from "../lib/exp.ts";
 import { importFactoryJsonl, importGenericJsonl, importPiDirectory, type ImportReport } from "../lib/importers.ts";
 import { formatInstallPlan, installEvals } from "../lib/install.ts";
 import { createJudgeCheck, listJudgeNames, loadJudge, judgeInput } from "../lib/judges.ts";
@@ -308,7 +309,7 @@ async function main(argv: string[]): Promise<void> {
           text = readFileSync(isAbsolute(file) ? file : resolve(root, file), "utf8");
         } else {
           const cmd = config.sources.factory.command ?? "factory/bin/job trace export";
-          const result = spawnSync("/bin/sh", ["-c", cmd], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+          const result = spawnSync("/bin/sh", ["-c", cmd], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
           if (result.status !== 0) throw new Refused(`\`${cmd}\` failed (${result.status}): ${result.stderr.trim()}`);
           text = result.stdout;
         }
@@ -413,7 +414,8 @@ async function main(argv: string[]): Promise<void> {
     const predictionsPath = flagString(rest, "predictions");
     const predictions = predictionsPath ? readPredictions(predictionsPath) : undefined;
     const complete = predictions ? undefined : commandModelExecutor();
-    const output = await runSuite({ root, config, suiteName, trials, predictions, complete });
+    const expVersion = expContractFor(root)?.version ?? null;
+    const output = await runSuite({ root, config, suiteName, trials, predictions, complete, expVersion });
     if (rest.flags.json === true) {
       console.log(JSON.stringify(output.summary, null, 2));
     } else {

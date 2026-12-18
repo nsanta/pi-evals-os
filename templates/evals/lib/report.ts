@@ -4,6 +4,7 @@
 
 import { createRequire } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { atomicWrite } from "./jsonl.ts";
 import { paths } from "./store.ts";
@@ -25,17 +26,19 @@ const FALLBACK_STYLE = `
 `;
 
 export function findForgerContract(root: string): string | null {
+  // An explicit value disables reports when empty; otherwise it names a local contract.
   const env = process.env.PI_EVALS_FORGER_CONTRACT;
-  if (env && existsSync(env)) return env;
+  if (env !== undefined) return env && existsSync(env) ? env : null;
   try {
     const req = createRequire(join(root, "package.json"));
     const pkg = req.resolve("pi-artifact-forger/package.json");
     const contract = join(dirname(pkg), "resources", "artifact-forger", "_template.html");
     if (existsSync(contract)) return contract;
   } catch {
-    /* optional dependency absent */
+    /* optional dependency not resolvable from this project */
   }
-  return null;
+  const global = join(homedir(), ".pi", "agent", "artifact-forger", "_template.html");
+  return existsSync(global) ? global : null;
 }
 
 function escapeHtml(value: unknown): string {

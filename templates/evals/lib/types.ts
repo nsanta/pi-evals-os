@@ -226,6 +226,7 @@ export interface RunSummary {
   config: EvalsConfig;
   model_routing: Record<string, string>;
   judge_versions: Record<string, { prompt_sha256: string; model: string; date: string } | null>;
+  exp_version?: string | null;
   budget: { max_usd: number | null; max_tokens: number | null; spent_usd: number; spent_tokens: number };
   pass_all: { passed: number; total: number; rate: number };
   pass_at_1?: number;
