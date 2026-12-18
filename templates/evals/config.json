@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "project": "",
+  "sources": {
+    "factory": {
+      "enabled": false,
+      "jobs_dir": "factory/jobs",
+      "command": "factory/bin/job trace export"
+    },
+    "pi": {
+      "enabled": false,
+      "sessions_dir": "",
+      "project": ""
+    },
+    "jsonl": {
+      "enabled": true
+    }
+  },
+  "models": {
+    "default_judge": "",
+    "judges": {}
+  },
+  "budget": {
+    "max_usd": null,
+    "max_tokens": null
+  },
+  "trials": 1,
+  "suites": {
+    "example": {
+      "description": "Starter suite; add examples from your traces or jobs.",
+      "checks": ["example"],
+      "examples": []
+    }
+  },
+  "annotations": {
+    "min_labels": 100,
+    "min_per_class": 15,
+    "stale_days": 90
+  }
+}

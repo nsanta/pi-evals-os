@@ -1,0 +1,6 @@
+{
+  "name": "example",
+  "description": "Starter suite; replace the examples with real trace or job ids.",
+  "checks": ["example"],
+  "examples": []
+}
