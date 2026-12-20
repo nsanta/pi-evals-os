@@ -26,6 +26,7 @@ import { readConfig, findProjectRoot } from "../templates/evals/lib/config.ts";
 import { commandModelExecutor } from "../templates/evals/lib/executor.ts";
 import { expContractFor } from "../templates/evals/lib/exp.ts";
 import { parsePiEntries } from "../templates/evals/lib/importers.ts";
+import { collectSuggestions, runAuto, suggestionsFromRows } from "../templates/evals/lib/automation.ts";
 import { writeReport } from "../templates/evals/lib/report.ts";
 import { latestRun, runSuite } from "../templates/evals/lib/runner.ts";
 import { startAnnotationServer, type AnnotationServer } from "../templates/evals/lib/server.ts";
@@ -42,6 +43,8 @@ export const USAGE = `Usage: /evals [subcommand]
   /evals annotate [--port n]     serve the local annotation page (127.0.0.1, token)
   /evals stop                    stop the annotation server
   /evals run [--suite s] [--trials k]  run a configured suite
+  /evals auto [--suite s] [--trials k]  run, suggest, report and report status
+  /evals suggest [--check a,b]   write review suggestions (never labels)
   /evals report                  render evals/report.html from the latest run
   /evals help                    show this help
 
@@ -53,7 +56,7 @@ export interface ParsedEvalsCommand {
   raw: string;
 }
 
-const SUBCOMMANDS = new Set(["status", "flag", "annotate", "stop", "run", "report", "help"]);
+const SUBCOMMANDS = new Set(["status", "flag", "annotate", "stop", "run", "auto", "suggest", "report", "help"]);
 
 export function parseEvalsCommand(args: string): ParsedEvalsCommand {
   const raw = args.trim();
@@ -289,7 +292,9 @@ export default function evalsExtension(pi: ExtensionAPI) {
   pi.registerCommand("evals", {
     description: "Eval loop: status, flag this session, annotate, run suite, report — or load the evals skill for anything else",
     getArgumentCompletions: (prefix) => {
-      const options = ["status", "flag", "annotate", "stop", "run", "report", "help"].filter((name) => name.startsWith(prefix.trim()));
+      const options = ["status", "flag", "annotate", "stop", "run", "auto", "suggest", "report", "help"].filter((name) =>
+        name.startsWith(prefix.trim()),
+      );
       return options.length ? options.map((value) => ({ value, label: value })) : null;
     },
     handler: async (args, ctx) => {
@@ -362,6 +367,59 @@ export default function evalsExtension(pi: ExtensionAPI) {
           const expVersion = expContractFor(root)?.version ?? null;
           const output = await runSuite({ root, config, suiteName, trials, complete: commandModelExecutor(), expVersion });
           note(ctx, `${summaryLine(output.summary)}\nrun: ${output.runDir}`);
+          return;
+        }
+        if (parsed.subcommand === "suggest") {
+          const root = projectRoot(ctx);
+          const config = readConfig(root);
+          const { flags } = parseFlags(parsed.args);
+          if (flags["from-latest"] === true) {
+            const latest = latestRun(root);
+            if (!latest) throw new Refused("no runs yet; run /evals run --suite <name> first");
+            const runName = latest.dir.split(/[\\/]/).pop() ?? "latest";
+            const written = suggestionsFromRows(root, latest.rows, `run:${runName}`);
+            note(ctx, `${written} suggestions written (not labels)`);
+            return;
+          }
+          const checks = flagValue(flags, "check")
+            ?.split(",")
+            .map((name) => name.trim())
+            .filter(Boolean);
+          const outcome = await collectSuggestions({ root, config, checks, complete: commandModelExecutor() });
+          note(ctx, `${outcome.written} suggestions written (not labels); ${outcome.total} total`);
+          return;
+        }
+        if (parsed.subcommand === "auto") {
+          const root = projectRoot(ctx);
+          const config = readConfig(root);
+          const { flags, positionals } = parseFlags(parsed.args);
+          const suiteName =
+            flagValue(flags, "suite") ??
+            positionals[0] ??
+            (config.suites["factory-static"]
+              ? "factory-static"
+              : Object.keys(config.suites).length === 1
+                ? Object.keys(config.suites)[0]
+                : undefined);
+          if (!suiteName) throw new Refused(`pass --suite <name>; configured: ${Object.keys(config.suites).join(", ") || "none"}`);
+          const trialsRaw = flagValue(flags, "trials");
+          const trials = trialsRaw === undefined ? undefined : Number(trialsRaw);
+          if (trials !== undefined && (!Number.isInteger(trials) || trials < 1)) throw new Refused("--trials must be a positive integer");
+          const outcome = await runAuto({
+            root,
+            config,
+            suiteName,
+            trials,
+            complete: commandModelExecutor(),
+            expVersion: expContractFor(root)?.version ?? null,
+          });
+          note(
+            ctx,
+            `${summaryLine(outcome.summary)}\nsuggestions: ${outcome.suggestions} (not labels)\n` +
+              (outcome.report.written ? `report: ${outcome.report.path}` : (outcome.report.warning ?? "report is off")) +
+              `\nrun: ${outcome.runDir}`,
+            outcome.report.written ? "info" : "warning",
+          );
           return;
         }
         if (parsed.subcommand === "report") {

@@ -11,6 +11,8 @@
 //   evals check add <name>                        scaffold evals/checks/<name>.ts
 //   evals check list                              list checks and judges
 //   evals run [--suite <name>] [--trials k] [--predictions <file>] [--json]
+//   evals auto [--suite <name>] [--trials k] [--predictions <file>] [--json]  run + suggestions + report + status
+//   evals suggest [--check a,b] [--predictions <file>] [--from-run <ts>|--from-latest]
 //   evals validate <judge> [--check <failure-mode>] [--predictions <file>]
 //                  [--model <provider/id>] [--prompt <file>] [--threshold <0..1>]
 //   evals report [--run <timestamp>]               render evals/report.html
@@ -26,6 +28,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { addOpenNote, readLabels, readManifest } from "../lib/annotations.ts";
+import { collectSuggestions, runAuto, suggestionsFromRows } from "../lib/automation.ts";
 import { writeCheck, listCheckNames } from "../lib/checks.ts";
 import { findProjectRoot, judgeModel, readConfig } from "../lib/config.ts";
 import { commandModelExecutor } from "../lib/executor.ts";
@@ -53,6 +56,8 @@ const USAGE = `evals — error analysis, checks, judges and benchmark suites
   check add <name>
   check list
   run [--suite <name>] [--trials k] [--predictions <file>] [--json]
+  auto [--suite <name>] [--trials k] [--predictions <file>] [--json]
+  suggest [--check a,b] [--predictions <file>] [--from-run <ts>|--from-latest]
   validate <judge> [--check <failure-mode>] [--predictions <file>] [--model <provider/id>] [--prompt <file>] [--threshold <0..1>]
   report [--run <timestamp>]
   status [--json]
@@ -286,6 +291,7 @@ async function main(argv: string[]): Promise<void> {
     "prompt",
     "threshold",
     "run",
+    "from-run",
     "package-root",
   ];
   const { root, rest } = withRoot(after, valueFlags);
@@ -429,6 +435,94 @@ async function main(argv: string[]): Promise<void> {
       }
       if (output.summary.degraded) console.log("  degraded runner: task trials are unscored");
       console.log(`run: ${output.runDir}`);
+    }
+    return;
+  }
+
+  if (command === "suggest") {
+    const fromRun = flagString(rest, "from-run");
+    const fromLatest = rest.flags["from-latest"] === true;
+    if (fromRun !== undefined || fromLatest) {
+      let runName = fromRun;
+      let rows: any[];
+      if (runName) {
+        const dir = join(root, "evals", "runs", runName);
+        if (!existsSync(join(dir, "results.jsonl")))
+          throw new Refused(`run not found: ${runName} (available: ${listRuns(root).join(", ") || "none"})`);
+        rows = readFileSync(join(dir, "results.jsonl"), "utf8")
+          .split("\n")
+          .filter((line) => line.trim())
+          .map((line) => JSON.parse(line));
+      } else {
+        const latest = latestRun(root);
+        if (!latest) throw new Refused("no runs yet; run `evals run` first");
+        runName = latest.dir.split(/[\\/]/).pop() ?? "latest";
+        rows = latest.rows;
+      }
+      const written = suggestionsFromRows(root, rows, `run:${runName}`);
+      console.log(`${written} suggestions written to evals/annotations/suggestions.jsonl (not labels)`);
+      return;
+    }
+    const checks = flagString(rest, "check")
+      ?.split(",")
+      .map((name) => name.trim())
+      .filter(Boolean);
+    const predictionsPath = flagString(rest, "predictions");
+    const predictions = predictionsPath
+      ? readPredictions(isAbsolute(predictionsPath) ? predictionsPath : resolve(root, predictionsPath))
+      : undefined;
+    const outcome = await collectSuggestions({
+      root,
+      config,
+      checks,
+      predictions,
+      complete: predictions ? undefined : commandModelExecutor(),
+    });
+    console.log(`${outcome.written} suggestions written to evals/annotations/suggestions.jsonl (not labels); ${outcome.total} total`);
+    return;
+  }
+
+  if (command === "auto") {
+    const suiteName =
+      flagString(rest, "suite") ??
+      (config.suites["factory-static"]
+        ? "factory-static"
+        : Object.keys(config.suites).length === 1
+          ? Object.keys(config.suites)[0]!
+          : undefined);
+    if (!suiteName) throw new Refused(`auto needs --suite <name> (configured: ${Object.keys(config.suites).join(", ") || "none"})`);
+    const trialsRaw = flagString(rest, "trials");
+    const trials = trialsRaw === undefined ? undefined : Number(trialsRaw);
+    if (trials !== undefined && (!Number.isInteger(trials) || trials < 1)) throw new Refused("--trials must be a positive integer");
+    const predictionsPath = flagString(rest, "predictions");
+    const predictions = predictionsPath
+      ? readPredictions(isAbsolute(predictionsPath) ? predictionsPath : resolve(root, predictionsPath))
+      : undefined;
+    const outcome = await runAuto({
+      root,
+      config,
+      suiteName,
+      trials,
+      predictions,
+      complete: predictions ? undefined : commandModelExecutor(),
+      expVersion: expContractFor(root)?.version ?? null,
+    });
+    if (rest.flags.json === true) {
+      console.log(JSON.stringify({ ...outcome, status: undefined }, null, 2));
+    } else {
+      console.log(
+        `${suiteName}: pass-all ${outcome.summary.pass_all.passed}/${outcome.summary.pass_all.total} (${(outcome.summary.pass_all.rate * 100).toFixed(1)}%)`,
+      );
+      for (const [name, info] of Object.entries(outcome.summary.checks)) {
+        console.log(
+          `  ${name}: ${info.passed}/${info.total} (${(info.rate * 100).toFixed(0)}%)${info.saturated ? " saturated — retirement candidate" : ""}`,
+        );
+      }
+      console.log(`run: ${outcome.runDir}`);
+      console.log(`suggestions: ${outcome.suggestions} (not labels)`);
+      if (outcome.report.written) console.log(`report: ${outcome.report.path}`);
+      else console.warn(outcome.report.warning ?? "report is off");
+      console.log(formatStatus(outcome.status));
     }
     return;
   }

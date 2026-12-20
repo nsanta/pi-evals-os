@@ -80,8 +80,10 @@ evals/bin/evals annotate               # localhost, ephemeral port, token URL
 evals/bin/evals check add spec-scope   # implement (example, ctx) => {verdict, evidence}
 
 # 5. Collect labels, validate a judge, run suites, report
+evals/bin/evals suggest --check review-cites-evidence
 evals/bin/evals validate quality --predictions predictions.json
 evals/bin/evals run --suite factory-static --trials 3
+evals/bin/evals auto --suite factory-static
 evals/bin/evals status
 evals/bin/evals report
 ```
@@ -104,7 +106,9 @@ evals/bin/evals report
 - **Traces stay local**: redaction runs on import; traces are written mode `0600` under
   the gitignored `evals/traces/`; the annotation server binds `127.0.0.1` only, requires
   a per-session token and localhost `Host` header, and writes only annotation files.
-  Only `evals/annotations/manifest.jsonl` (no trace text) is committed.
+  Only `evals/annotations/manifest.jsonl` (no trace text) is committed. Agent/code
+  output goes to `annotations/suggestions.jsonl` (gitignored) and is never a label;
+  a human clicks Pass/Fail to write a label.
 
 ## Project layout
 
@@ -118,6 +122,7 @@ evals/
   annotations/
     open.jsonl         # open-coding notes (gitignored)
     labels.jsonl       # full labels with notes (gitignored)
+    suggestions.jsonl  # code/judge suggestions for human review (gitignored, never labels)
     manifest.jsonl     # committed projection: id, check, verdict, split, annotator, at, text_sha256
   checks/              # code assertions: (example, ctx) => {verdict, evidence}
   judges/              # validated judge records + prompts
@@ -144,6 +149,8 @@ evals annotate [--port 0] [--annotator <name>]
 evals check add <name>
 evals check list
 evals run [--suite <name>] [--trials k] [--predictions <file>] [--json]
+evals auto [--suite <name>] [--trials k] [--predictions <file>] [--json]
+evals suggest [--check a,b] [--predictions <file>] [--from-run <ts>|--from-latest]
 evals validate <judge> [--check <failure-mode>] [--predictions <file>]
                [--model <provider/id>] [--prompt <file>] [--threshold <0..1>]
 evals report [--run <timestamp>]

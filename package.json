@@ -1,6 +1,6 @@
 {
   "name": "pi-evals-os",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A pi extension and package for evaluating AI agents and coding agents: error analysis over real traces, a per-project failure taxonomy, binary pass/fail checks and validated judges, and a private benchmark.",
   "license": "GPL-3.0-or-later",
   "type": "module",

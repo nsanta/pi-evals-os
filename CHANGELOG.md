@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 - 2026-12-20
+
+- Add automation: `evals suggest` writes code-check/judge output to gitignored `annotations/suggestions.jsonl` (never labels); `evals auto` runs a suite, writes suggestions for trace results, renders facts, and prints status.
+- Annotation page shows suggestions separately ("Sugerencias (no son etiquetas)") with a manual prefill button; `evals-install` gitignores `annotations/suggestions.jsonl`.
+- Live extension `/evals auto` and `/evals suggest`; shared `lib/automation.ts` for CLI and extension.
+
 ## 0.1.0 - 2026-12-18
 
 - Initial publish: `pi-evals-os` as a pi package with two extensions (`evals` and `evals-install`), the `evals` and `evals-install` skills, and the project scaffold under `templates/evals/`.

@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import { appendJsonl, atomicWrite, readJsonl, writeJsonl } from "./jsonl.ts";
 import { paths, sha256 } from "./store.ts";
-import type { LabelRecord, ManifestRecord, OpenNote } from "./types.ts";
+import type { LabelRecord, ManifestRecord, OpenNote, SuggestionRecord } from "./types.ts";
 
 export function labelId(check: string, traceId: string): string {
   return `${check}:${traceId}`;
@@ -36,6 +36,23 @@ export function readLabels(root: string): LabelRecord[] {
 
 export function readManifest(root: string): ManifestRecord[] {
   return readJsonl<ManifestRecord>(paths(root).manifest);
+}
+
+export function readSuggestions(root: string): SuggestionRecord[] {
+  return readJsonl<SuggestionRecord>(paths(root).suggestions);
+}
+
+export function writeSuggestions(root: string, rows: SuggestionRecord[]): void {
+  const sorted = [...rows].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  writeJsonl(paths(root).suggestions, sorted);
+}
+
+export function upsertSuggestions(root: string, incoming: SuggestionRecord[]): number {
+  const rows = readSuggestions(root);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  for (const row of incoming) byId.set(row.id, row);
+  writeSuggestions(root, [...byId.values()]);
+  return byId.size;
 }
 
 export function writeManifest(root: string, rows: ManifestRecord[]): void {

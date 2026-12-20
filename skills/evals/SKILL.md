@@ -18,6 +18,11 @@ and `/evals <request>` for this skill. Its tools are `evals_status`,
 `evals_trace_list`, `evals_run` and `evals_report`; nothing there calls a model
 outside the budget cap.
 
+For automation use `evals auto --suite <name>` (run + suggestions + report + status)
+and `evals suggest [--check a,b]` (code checks or validated judges over traces).
+Suggestions live in `evals/annotations/suggestions.jsonl` and are shown in the page
+as _suggestions, not labels_: only a human saves a label.
+
 ## Rules that are not optional
 
 1. **Start with error analysis on real traces**, not infrastructure. 30–50 traces,
@@ -66,7 +71,8 @@ validate` refuses to write a record otherwise; it stores split hash, model, date
    `evals/bin/evals validate <name> --predictions <file>` (offline) or with
    `EVALS_JUDGE_COMMAND` under the budget cap. Record TPR/TNR, model, split hash,
    date; iterate on disagreements before trusting test numbers.
-7. **Run suite** — `evals run --suite <name> [--trials k]`; pass-all plus per-check
+7. **Run suite** — `evals run --suite <name> [--trials k]` or `evals auto --suite <name>`
+   (also writes suggestions for human review); pass-all plus per-check
    rates, commit SHA, model routing, judge versions and budget totals under
    `evals/runs/<ts>/`. Degraded task trials are marked unscored: no pass@1/pass^k.
 8. **Report / status** — `evals report` (HTML facts via pi-artifact-forger, off with

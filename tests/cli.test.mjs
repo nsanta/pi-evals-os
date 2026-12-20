@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { ROOT, makeManifest, makePredictions, readJson, setupProject, tempDir, writeJson } from "./helpers.mjs";
@@ -98,6 +98,25 @@ test("CLI check add/list, run, validate and status work end to end", () => {
   const summary = JSON.parse(run.stdout);
   assert.equal(summary.suite, "smoke");
   assert.equal(summary.pass_all.rate, 1);
+
+  const suggested = runCli(["suggest", "--check", "quality", "--root", root]);
+  assert.equal(suggested.status, 0, suggested.stderr);
+  assert.match(suggested.stdout, /1 suggestions written.*not labels/);
+  const suggestionRows = readFileSync(join(root, "evals", "annotations", "suggestions.jsonl"), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.equal(suggestionRows.length, 1);
+  assert.equal(suggestionRows[0].trace, "t1");
+  assert.equal(suggestionRows[0].source, "check:quality");
+  assert.equal(existsSync(join(root, "evals", "annotations", "labels.jsonl")), false);
+  assert.equal(readFileSync(join(root, "evals", "annotations", "manifest.jsonl"), "utf8"), "");
+
+  const auto = runCli(["auto", "--suite", "smoke", "--root", root], { env: { ...process.env, PI_EVALS_FORGER_CONTRACT: "" } });
+  assert.equal(auto.status, 0, auto.stderr);
+  assert.match(auto.stdout, /smoke: pass-all 1\/1/);
+  assert.match(auto.stdout, /suggestions: 1 \(not labels\)/);
+  assert.match(auto.stderr, /HTML report is off/);
 
   const manifest = makeManifest();
   writeManifestFile(root, manifest);

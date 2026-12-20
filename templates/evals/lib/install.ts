@@ -13,6 +13,7 @@ const IGNORED = [
   "/evals/traces/",
   "/evals/annotations/open.jsonl",
   "/evals/annotations/labels.jsonl",
+  "/evals/annotations/suggestions.jsonl",
   "/evals/runs/",
   "/evals/report.html",
 ];

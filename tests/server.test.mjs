@@ -3,7 +3,7 @@ import { request } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { readLabels, readManifest, readOpenNotes } from "../templates/evals/lib/annotations.ts";
+import { readLabels, readManifest, readOpenNotes, upsertSuggestions } from "../templates/evals/lib/annotations.ts";
 import { startAnnotationServer } from "../templates/evals/lib/server.ts";
 import { saveTrace } from "../templates/evals/lib/store.ts";
 import { sampleTrace, setupProject } from "./helpers.mjs";
@@ -25,6 +25,17 @@ test("annotation server serves the page only with the token and localhost Host, 
     suites: { quality: { checks: ["quality"], examples: [] } },
   });
   const trace = saveTrace(root, sampleTrace("trace-1", { messages: [{ role: "user", content: "Please do the thing" }] }));
+  upsertSuggestions(root, [
+    {
+      id: "quality:trace-1",
+      trace: "trace-1",
+      check: "quality",
+      verdict: "fail",
+      evidence: "suggested by a code check",
+      source: "check:quality",
+      at: "2026-12-18T11:00:00Z",
+    },
+  ]);
   const server = await startAnnotationServer({
     root,
     annotator: "tester",
@@ -47,6 +58,7 @@ test("annotation server serves the page only with the token and localhost Host, 
     const html = await page.text();
     assert.match(html, /evals — annotate/);
     assert.match(html, /keydown/);
+    assert.match(html, /Sugerencias \(no son etiquetas\)/);
 
     const headers = { "x-evals-token": "test-token", "content-type": "application/json" };
     const state = await (await fetch(`http://127.0.0.1:${server.port}/api/state`, { headers })).json();
@@ -57,6 +69,8 @@ test("annotation server serves the page only with the token and localhost Host, 
     const detail = await (await fetch(`http://127.0.0.1:${server.port}/api/trace?id=trace-1`, { headers })).json();
     assert.equal(detail.messages[0].content, "Please do the thing");
     assert.equal(detail.text_sha256, trace.text_sha256);
+    assert.equal(detail.suggestions.length, 1);
+    assert.equal(detail.suggestions[0].source, "check:quality");
 
     const openRes = await fetch(`http://127.0.0.1:${server.port}/api/open`, {
       method: "POST",

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import evalsExtension, { parseEvalsCommand, USAGE } from "../extensions/evals.ts";
 import evalsInstallExtension from "../extensions/evals-install.ts";
+import { readLabels, readSuggestions } from "../templates/evals/lib/annotations.ts";
 import { getTrace, listTraces, saveTrace } from "../templates/evals/lib/store.ts";
 import { ROOT, readJson, sampleTrace, setupProject, tempDir, writeJson } from "./helpers.mjs";
 
@@ -196,6 +197,13 @@ test("/evals run, report and tools run suites and render facts", async () => {
   assert.match(status.content[0].text, /quality/);
   const run = await runTool(state.tools.evals_run, { suite: "smoke" }, ctx);
   assert.match(run.content[0].text, /pass-all/);
+  await state.commands.evals.handler("suggest --check quality", ctx);
+  assert.match(notes.at(-1).message, /1 suggestions written \(not labels\)/);
+  assert.equal(readSuggestions(root).length, 1);
+  assert.equal(readLabels(root).length, 0);
+  await state.commands.evals.handler("auto --suite smoke", ctx);
+  assert.match(notes.at(-1).message, /pass-all/);
+  assert.match(notes.at(-1).message, /suggestions: 1 \(not labels\)/);
   const reportTool = await runTool(state.tools.evals_report, {}, ctx);
   assert.equal(reportTool.isError, undefined);
   assert.match(reportTool.content[0].text, /HTML report is off/);

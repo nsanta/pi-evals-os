@@ -160,6 +160,17 @@ export interface OpenNote {
   at: string;
 }
 
+/** Agent or code-check output for a human to review; never a label or manifest row. */
+export interface SuggestionRecord {
+  id: string;
+  trace: string;
+  check: string;
+  verdict: VerdictKind;
+  evidence: string;
+  source: string;
+  at: string;
+}
+
 export interface CheckCtx {
   root: string;
   config: EvalsConfig;

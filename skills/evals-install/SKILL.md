@@ -90,4 +90,4 @@ required budget cap, and that `evals/taxonomy.md`, `checks/`, `judges/` and
 Run `evals/bin/evals status`, `evals/bin/evals check list`, and an import smoke test
 (on a fixture or `--check`), then commit the scaffold and adaptations. Do not commit
 `evals/traces/`, `evals/annotations/open.jsonl`, `evals/annotations/labels.jsonl`,
-`evals/runs/` or `evals/report.html`.
+`evals/annotations/suggestions.jsonl`, `evals/runs/` or `evals/report.html`.

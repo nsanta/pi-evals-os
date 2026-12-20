@@ -5,7 +5,16 @@
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { randomBytes } from "node:crypto";
-import { defaultSplit, labelId, readLabels, readManifest, readOpenNotes, addOpenNote, upsertLabel } from "./annotations.ts";
+import {
+  defaultSplit,
+  labelId,
+  readLabels,
+  readManifest,
+  readOpenNotes,
+  readSuggestions,
+  addOpenNote,
+  upsertLabel,
+} from "./annotations.ts";
 import { listCheckNames } from "./checks.ts";
 import { readConfig } from "./config.ts";
 import { listJudgeNames } from "./judges.ts";
@@ -155,7 +164,8 @@ export function startAnnotationServer(options: ServerOptions): Promise<Annotatio
         const labelsByCheck: Record<string, LabelRecord> = {};
         for (const label of labels) labelsByCheck[label.check] = label;
         const openNotes = readOpenNotes(root).filter((note) => note.trace === id);
-        send(res, 200, { ...trace, labels: labelsByCheck, openNotes });
+        const suggestions = readSuggestions(root).filter((row) => row.trace === id);
+        send(res, 200, { ...trace, labels: labelsByCheck, openNotes, suggestions });
         return;
       }
       if (req.method === "POST" && url.pathname === "/api/open") {

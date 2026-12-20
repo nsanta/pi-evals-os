@@ -99,7 +99,7 @@ export default check;`,
   assert.equal(good.summary.pass_all.rate, 1);
   assert.equal(good.summary.checks.artifact.saturated, true);
   assert.equal(good.summary.commit_sha, null);
-  assert.equal(good.summary.pi_evals_version, "0.1.0");
+  assert.equal(good.summary.pi_evals_version, "0.2.0");
   assert.ok(existsSync(join(good.runDir, "summary.json")));
   assert.ok(existsSync(join(good.runDir, "results.jsonl")));
   assert.ok(existsSync(join(good.runDir, "config.json")));

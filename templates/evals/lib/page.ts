@@ -76,6 +76,8 @@ export const ANNOTATION_PAGE = `<!DOCTYPE html>
     <h3>Open note</h3>
     <textarea id="open-note" placeholder="What would make a user of this job unhappy?"></textarea>
     <div class="row"><button id="save-open">Save open note</button></div>
+    <h3>Sugerencias (no son etiquetas)</h3>
+    <div id="suggestions" class="muted"></div>
     <h3>Existing labels</h3>
     <div id="labels" class="muted"></div>
     <h3>Open notes</h3>
@@ -149,6 +151,16 @@ function renderTrace() {
     details.appendChild(el("summary", {}, "file: " + path));
     details.appendChild(el("pre", { class: "body" }, body));
     root.appendChild(details);
+  }
+  $("suggestions").textContent = "";
+  const suggestions = t.suggestions || [];
+  if (!suggestions.length) $("suggestions").textContent = "none yet";
+  for (const suggestion of suggestions) {
+    const row = el("div", {}, suggestion.check + ": " + suggestion.verdict + " — " + suggestion.evidence.slice(0, 140));
+    const use = el("button", {}, "Prellenar");
+    use.onclick = () => { $("check").value = suggestion.check; $("label-note").value = suggestion.evidence; };
+    row.appendChild(use);
+    $("suggestions").appendChild(row);
   }
   $("labels").textContent = "";
   const labels = Object.values((t.labels || {}));

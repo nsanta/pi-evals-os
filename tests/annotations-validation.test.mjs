@@ -10,7 +10,9 @@ import {
   readLabels,
   readManifest,
   readOpenNotes,
+  readSuggestions,
   upsertLabel,
+  upsertSuggestions,
 } from "../templates/evals/lib/annotations.ts";
 import { buildJudgeRecord, checkJudgeRecord, confusionOnTest, labelSeries, validateManifest } from "../templates/evals/lib/validation.ts";
 import { Refused } from "../templates/evals/lib/types.ts";
@@ -51,6 +53,27 @@ test("annotation stores write labels and only projected fields to the committed 
     at: label.at,
     text_sha256: label.text_sha256,
   });
+});
+
+test("suggestions are stored locally without becoming labels or manifest rows", () => {
+  const root = setupProject();
+  const suggestion = {
+    id: "quality:t1",
+    trace: "t1",
+    check: "quality",
+    verdict: "fail",
+    evidence: "invented requirement",
+    source: "check:quality",
+    at: "2026-12-18T00:00:00Z",
+  };
+  upsertSuggestions(root, [suggestion]);
+  upsertSuggestions(root, [{ ...suggestion, verdict: "pass" }]);
+  const rows = readSuggestions(root);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].verdict, "pass");
+  assert.equal(rows[0].source, "check:quality");
+  assert.equal(readLabels(root).length, 0);
+  assert.equal(readManifest(root).length, 0);
 });
 
 test("defaultSplit lands in the allowed 10–20 / 40–45 / 40–45 bands over a sample", () => {

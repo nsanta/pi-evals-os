@@ -16,6 +16,7 @@ export interface Paths {
   traces: string;
   open: string;
   labels: string;
+  suggestions: string;
   manifest: string;
   checks: string;
   judges: string;
@@ -32,6 +33,7 @@ export function paths(root: string): Paths {
     traces: join(evals, "traces"),
     open: join(evals, "annotations", "open.jsonl"),
     labels: join(evals, "annotations", "labels.jsonl"),
+    suggestions: join(evals, "annotations", "suggestions.jsonl"),
     manifest: join(evals, "annotations", "manifest.jsonl"),
     checks: join(evals, "checks"),
     judges: join(evals, "judges"),
